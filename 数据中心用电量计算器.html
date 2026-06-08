@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据中心用电量及成本计算器</title>
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            --card-gradient: linear-gradient(145deg, #1a1a2e 0%, #16213e 100%);
+            --accent-gradient: linear-gradient(135deg, #00d4ff 0%, #7b2ff7 100%);
+            --success-gradient: linear-gradient(135deg, #00b09b 0%, #96c93d 100%);
+            --warning-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --info-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --glow-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+            background: var(--primary-gradient);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        /* 背景动画 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(circle at 20% 80%, rgba(0, 212, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(123, 47, 247, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 50px;
+            animation: fadeInDown 0.8s ease;
+        }
+
+        .header h1 {
+            font-size: 42px;
+            font-weight: 700;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 15px;
+            text-shadow: 0 0 50px rgba(0, 212, 255, 0.3);
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 16px;
+        }
+
+        .card {
+            background: var(--card-gradient);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 25px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            animation: fadeInUp 0.6s ease backwards;
+        }
+
+        .card:hover {
+            border-color: rgba(0, 212, 255, 0.3);
+            box-shadow: var(--glow-shadow);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .card-icon {
+            width: 45px;
+            height: 45px;
+            background: var(--accent-gradient);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 5px 20px rgba(0, 212, 255, 0.4);
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .input-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+        }
+
+        .input-group {
+            position: relative;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .input-group label .unit {
+            color: #00d4ff;
+            font-weight: normal;
+        }
+
+        .input-group input,
+        .input-group select {
+            width: 100%;
+            padding: 14px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .input-group input:focus,
+        .input-group select:focus {
+            outline: none;
+            border-color: #00d4ff;
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+        }
+
+        .input-group input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        /* 多行输入框样式 */
+        .multi-input-container {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .multi-input-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+
+        .multi-input-row input {
+            flex: 1;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .multi-input-row input.it-power-input {
+            flex: 1.2;
+            text-align: center;
+        }
+
+        .multi-input-row input.it-count-input {
+            flex: 0.8;
+            text-align: center;
+        }
+
+        .multi-input-row input:focus {
+            outline: none;
+            border-color: #00d4ff;
+        }
+
+        .btn-icon {
+            width: 38px;
+            height: 38px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-add {
+            background: rgba(0, 212, 255, 0.2);
+            color: #00d4ff;
+        }
+
+        .btn-add:hover {
+            background: rgba(0, 212, 255, 0.4);
+            transform: scale(1.05);
+        }
+
+        .btn-remove {
+            background: rgba(245, 87, 108, 0.2);
+            color: #f5576c;
+        }
+
+        .btn-remove:hover {
+            background: rgba(245, 87, 108, 0.4);
+        }
+
+        .total-display {
+            background: var(--accent-gradient);
+            border-radius: 10px;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .total-display span {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .total-display strong {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        /* 切换开关 */
+        .mode-switch {
+            display: flex;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 5px;
+            margin-bottom: 20px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .mode-btn.active {
+            background: var(--accent-gradient);
+            color: white;
+            box-shadow: 0 5px 20px rgba(0, 212, 255, 0.4);
+        }
+
+        .mode-content {
+            display: none;
+        }
+
+        .mode-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        /* 电价标签页 */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .tab:hover {
+            border-color: rgba(0, 212, 255, 0.5);
+            color: var(--text-primary);
+        }
+
+        .tab.active {
+            background: var(--accent-gradient);
+            border-color: transparent;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 计算按钮 */
+        .btn-calculate {
+            width: 100%;
+            padding: 18px;
+            background: var(--accent-gradient);
+            color: white;
+            border: none;
+            border-radius: 14px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 10px 40px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn-calculate:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 50px rgba(0, 212, 255, 0.5);
+        }
+
+        .btn-export {
+            padding: 14px 30px;
+            background: var(--success-gradient);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 5px 25px rgba(0, 176, 155, 0.4);
+        }
+
+        .btn-export:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 35px rgba(0, 176, 155, 0.6);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        /* 结果卡片 */
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .result-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px 15px;
+            text-align: center;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .result-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+        }
+
+        .result-card.primary::before { background: var(--accent-gradient); }
+        .result-card.success::before { background: var(--success-gradient); }
+        .result-card.info::before { background: var(--info-gradient); }
+        .result-card.warning::before { background: var(--warning-gradient); }
+
+        .result-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(0, 212, 255, 0.3);
+        }
+
+        .result-card h4 {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            font-weight: 500;
+        }
+
+        .result-card .value {
+            font-size: 28px;
+            font-weight: 700;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+            word-break: break-all;
+        }
+
+        .result-card.success .value {
+            background: var(--success-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .result-card .unit {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+            white-space: nowrap;
+        }
+
+        /* 计算过程 */
+        .process-box {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 14px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .process-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .process-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 13px;
+            flex-wrap: wrap;
+        }
+
+        .process-item:last-child {
+            border-bottom: none;
+        }
+
+        .process-item .label {
+            color: var(--text-secondary);
+            flex: 1;
+            word-break: break-word;
+        }
+
+        .process-item .formula {
+            color: #00d4ff;
+            font-size: 11px;
+            flex: 1.5;
+            font-family: 'Consolas', monospace;
+            word-break: break-all;
+            margin: 0 10px;
+        }
+
+        .process-item .result {
+            color: var(--text-primary);
+            font-weight: 600;
+            text-align: right;
+            min-width: 100px;
+        }
+
+        .process-item.total {
+            background: rgba(0, 212, 255, 0.1);
+            margin: 10px -15px -15px;
+            padding: 16px 15px;
+            border-radius: 0 0 14px 14px;
+            font-weight: 700;
+        }
+
+        .process-item.total .result {
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 18px;
+        }
+
+        /* 表格样式 */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 12px 10px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            word-break: break-word;
+        }
+
+        .data-table th {
+            background: rgba(0, 212, 255, 0.1);
+            color: #00d4ff;
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .data-table tr:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .data-table td:last-child {
+            font-weight: 600;
+            color: var(--text-primary);
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .data-table td:nth-child(2) {
+            color: #888;
+            font-size: 11px;
+            font-family: 'Consolas', monospace;
+            max-width: 200px;
+            overflow-wrap: break-word;
+        }
+
+        /* 动画 */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card:nth-child(1) { animation-delay: 0.1s; }
+        .card:nth-child(2) { animation-delay: 0.2s; }
+        .card:nth-child(3) { animation-delay: 0.3s; }
+
+        /* 响应式 */
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .input-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .result-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+
+            .result-card .value {
+                font-size: 20px;
+            }
+
+            .result-card h4 {
+                font-size: 11px;
+            }
+
+            .btn-group {
+                flex-direction: column;
+            }
+
+            .btn-calculate,
+            .btn-export {
+                width: 100%;
+            }
+
+            .process-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            }
+
+            .process-item .formula {
+                width: 100%;
+            }
+
+            .multi-input-row {
+                flex-wrap: wrap;
+            }
+
+            .multi-input-row input {
+                flex: 1 1 45%;
+            }
+
+            .multi-input-row input.it-power-input,
+            .multi-input-row input.it-count-input {
+                flex: 1 1 35%;
+            }
+        }
+
+        /* 隐藏区域 */
+        .hidden {
+            display: none !important;
+        }
+
+        /* 结果区域 */
+        #result-section {
+            display: none;
+        }
+
+        #result-section.show {
+            display: block;
+            animation: fadeInUp 0.6s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🖥️ 数据中心用电量及成本计算器</h1>
+            <p>科技驱动 · 精准测算 · 智能分析</p>
+        </div>
+
+        <!-- 基础参数 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon">⚡</div>
+                <span class="card-title">IT 设备功率配置</span>
+            </div>
+
+            <div class="mode-switch">
+                <button class="mode-btn active" onclick="switchItMode('detail')">设备明细模式</button>
+                <button class="mode-btn" onclick="switchItMode('simple')">总功率模式</button>
+            </div>
+
+            <!-- 设备明细模式 -->
+            <div id="it-mode-detail" class="mode-content active">
+                <div class="multi-input-container">
+                    <!-- 表头 -->
+                    <div class="multi-input-row" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color); pointer-events: none;">
+                        <span style="flex: 1.5; color: var(--text-secondary); font-size: 13px;">设备名称</span>
+                        <span style="flex: 1.2; color: var(--text-secondary); font-size: 13px; text-align: center;">单机功率 (kW)</span>
+                        <span style="flex: 0.8; color: var(--text-secondary); font-size: 13px; text-align: center;">数量</span>
+                        <span style="width: 38px;"></span>
+                    </div>
+                    <div id="it-power-rows">
+                        <div class="multi-input-row">
+                            <input type="text" placeholder="设备名称" value="服务器机架" class="it-device-name">
+                            <input type="number" placeholder="单机功率 (kW)" value="10" class="it-power-input">
+                            <input type="number" placeholder="数量" value="10" class="it-count-input">
+                            <button class="btn-icon btn-remove hidden" onclick="removeItRow(this)">−</button>
+                        </div>
+                        <div class="multi-input-row">
+                            <input type="text" placeholder="设备名称" value="网络设备" class="it-device-name">
+                            <input type="number" placeholder="单机功率 (kW)" value="5" class="it-power-input">
+                            <input type="number" placeholder="数量" value="10" class="it-count-input">
+                            <button class="btn-icon btn-remove hidden" onclick="removeItRow(this)">−</button>
+                        </div>
+                        <div class="multi-input-row">
+                            <input type="text" placeholder="设备名称" value="存储设备" class="it-device-name">
+                            <input type="number" placeholder="单机功率 (kW)" value="8" class="it-power-input">
+                            <input type="number" placeholder="数量" value="10" class="it-count-input">
+                            <button class="btn-icon btn-remove hidden" onclick="removeItRow(this)">−</button>
+                        </div>
+                    </div>
+                    <button class="btn-icon btn-add" onclick="addItRow()" style="width: 100%; margin-top: 10px;">+ 添加设备</button>
+                </div>
+            </div>
+
+            <!-- 总功率模式 -->
+            <div id="it-mode-simple" class="mode-content">
+                <div class="input-grid">
+                    <div class="input-group">
+                        <label>IT 设备总功率 <span class="unit">(kW)</span></label>
+                        <input type="number" id="it-power-simple" value="230" step="1">
+                    </div>
+                </div>
+                <p style="color: var(--text-secondary); font-size: 13px; margin-top: 15px;">
+                    💡 总功率模式适用于已知整体功率的场景，快速输入无需明细。
+                </p>
+            </div>
+
+            <div class="total-display">
+                <span>IT 设备总功率</span>
+                <strong id="it-power-total">230 kW</strong>
+            </div>
+
+            <div class="input-grid" style="margin-top: 20px;">
+                <div class="input-group">
+                    <label>负载率 <span class="unit">(%)</span></label>
+                    <input type="number" id="load_rate" value="60" min="1" max="100">
+                </div>
+                <div class="input-group">
+                    <label>上架率 <span class="unit">(%)</span></label>
+                    <input type="number" id="usage_rate" value="80" min="1" max="100">
+                </div>
+                <div class="input-group">
+                    <label>年运行时间 <span class="unit">(小时)</span></label>
+                    <input type="number" id="run_hours" value="8760">
+                </div>
+            </div>
+        </div>
+
+        <!-- 系统效率 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon">🔧</div>
+                <span class="card-title">系统效率参数</span>
+            </div>
+
+            <div class="mode-switch">
+                <button class="mode-btn active" onclick="switchEfficiencyMode('detail')">详细参数模式</button>
+                <button class="mode-btn" onclick="switchEfficiencyMode('pue')">PUE 直接模式</button>
+            </div>
+
+            <!-- 详细参数模式 -->
+            <div id="efficiency-detail" class="mode-content active">
+                <div class="input-grid">
+                    <div class="input-group">
+                        <label>制冷 COP 值</label>
+                        <input type="number" id="cooling_cop" value="3.0" step="0.1" min="1">
+                    </div>
+                    <div class="input-group">
+                        <label>UPS 效率 <span class="unit">(%)</span></label>
+                        <input type="number" id="ups_efficiency" value="95" min="80" max="99">
+                    </div>
+                    <div class="input-group">
+                        <label>配电效率 <span class="unit">(%)</span></label>
+                        <input type="number" id="power_efficiency" value="97" min="80" max="99">
+                    </div>
+                    <div class="input-group">
+                        <label>辅助用电占比 <span class="unit">(%)</span></label>
+                        <input type="number" id="aux_ratio" value="5" min="0" max="50">
+                    </div>
+                </div>
+            </div>
+
+            <!-- PUE 直接模式 -->
+            <div id="efficiency-pue" class="mode-content">
+                <div class="input-grid">
+                    <div class="input-group">
+                        <label>目标 PUE 值</label>
+                        <input type="number" id="target_pue" value="1.5" step="0.01" min="1.0">
+                    </div>
+                    <div class="input-group">
+                        <label>辅助用电占比 <span class="unit">(%)</span></label>
+                        <input type="number" id="aux_ratio_pue" value="5" min="0" max="50">
+                    </div>
+                </div>
+                <p style="color: var(--text-secondary); font-size: 13px; margin-top: 15px;">
+                    💡 PUE 直接模式将根据设定的 PUE 值反推总用电量，适用于快速估算场景。
+                </p>
+            </div>
+        </div>
+
+        <!-- 电价参数 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon">💰</div>
+                <span class="card-title">电价计费参数</span>
+            </div>
+
+            <div class="tabs">
+                <button class="tab active" onclick="switchPriceTab('flat')">单一电价</button>
+                <button class="tab" onclick="switchPriceTab('tou')">峰谷电价</button>
+                <button class="tab" onclick="switchPriceTab('capacity')">两部制电价</button>
+            </div>
+
+            <!-- 单一电价 -->
+            <div class="tab-content active" id="price-flat">
+                <div class="input-grid">
+                    <div class="input-group">
+                        <label>电价 <span class="unit">(元/kWh)</span></label>
+                        <input type="number" id="price_flat" value="0.8" step="0.01">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 峰谷电价 -->
+            <div class="tab-content" id="price-tou">
+                <div class="input-grid">
+                    <div class="input-group">
+                        <label>峰时电价 <span class="unit">(元/kWh)</span></label>
+                        <input type="number" id="price_peak" value="1.2" step="0.01">
+                    </div>
+                    <div class="input-group">
+                        <label>谷时电价 <span class="unit">(元/kWh)</span></label>
+                        <input type="number" id="price_valley" value="0.3" step="0.01">
+                    </div>
+                    <div class="input-group">
+                        <label>峰时占比 <span class="unit">(%)</span></label>
+                        <input type="number" id="peak_ratio" value="58" min="0" max="100">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 两部制电价 -->
+            <div class="tab-content" id="price-capacity">
+                <div class="input-grid">
+                    <div class="input-group">
+                        <label>容量电价 <span class="unit">(元/kVA/月)</span></label>
+                        <input type="number" id="price_capacity" value="30" step="1">
+                    </div>
+                    <div class="input-group">
+                        <label>电度电价 <span class="unit">(元/kWh)</span></label>
+                        <input type="number" id="price_energy" value="0.5" step="0.01">
+                    </div>
+                    <div class="input-group">
+                        <label>合同容量 <span class="unit">(kVA)</span></label>
+                        <input type="number" id="contract_capacity" value="500" step="10">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 计算按钮 -->
+        <button class="btn-calculate" onclick="calculate()">
+            <span>🚀</span> 开始计算
+        </button>
+
+        <!-- 计算结果 -->
+        <div id="result-section">
+            <!-- 用电结果 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon">📊</div>
+                    <span class="card-title">用电测算结果</span>
+                </div>
+
+                <div class="result-grid">
+                    <div class="result-card primary">
+                        <h4>年总用电量</h4>
+                        <div class="value" id="total_power">0</div>
+                        <div class="unit">kWh / 年</div>
+                    </div>
+                    <div class="result-card success">
+                        <h4>PUE 能效值</h4>
+                        <div class="value" id="pue_value">0.00</div>
+                        <div class="unit">PUE (越低越好)</div>
+                    </div>
+                    <div class="result-card info">
+                        <h4>月均用电量</h4>
+                        <div class="value" id="monthly_power">0</div>
+                        <div class="unit">kWh / 月</div>
+                    </div>
+                    <div class="result-card warning">
+                        <h4>日均用电量</h4>
+                        <div class="value" id="daily_power">0</div>
+                        <div class="unit">kWh / 天</div>
+                    </div>
+                </div>
+
+                <div class="process-box">
+                    <div class="process-title">📝 计算过程明细</div>
+                    <div id="calculation-process">
+                        <!-- 动态填充 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 电费结果 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon">💵</div>
+                    <span class="card-title">电费成本结果</span>
+                </div>
+
+                <div class="result-grid">
+                    <div class="result-card primary">
+                        <h4>年电费总额</h4>
+                        <div class="value" id="total_cost">0</div>
+                        <div class="unit">元 / 年</div>
+                    </div>
+                    <div class="result-card success">
+                        <h4>月均电费</h4>
+                        <div class="value" id="monthly_cost">0</div>
+                        <div class="unit">元 / 月</div>
+                    </div>
+                    <div class="result-card info">
+                        <h4>综合度电成本</h4>
+                        <div class="value" id="unit_cost">0.00</div>
+                        <div class="unit">元 / kWh</div>
+                    </div>
+                </div>
+
+                <div class="process-box">
+                    <div class="process-title">💰 电费计算明细</div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>费用项目</th>
+                                <th>计算方式</th>
+                                <th>金额 (元/年)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="price-table-body">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 导出按钮 -->
+            <div class="btn-group">
+                <button class="btn-export" onclick="exportExcel()">
+                    <span>📥</span> 导出 Excel 结果
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量存储计算结果
+        let calculationResults = {};
+        let currentItMode = 'detail';
+        let currentPriceTab = 'flat';
+
+        // IT 模式切换
+        function switchItMode(mode) {
+            currentItMode = mode;
+            document.querySelectorAll('.card .mode-switch .mode-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('#it-mode-detail, #it-mode-simple').forEach(content => content.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById('it-mode-' + mode).classList.add('active');
+            updateItPowerTotal();
+        }
+
+        // IT 功率输入管理
+        function updateItPowerTotal() {
+            let total = 0;
+            let details = [];
+
+            if (currentItMode === 'detail') {
+                const rows = document.querySelectorAll('#it-power-rows .multi-input-row');
+                rows.forEach((row, index) => {
+                    const name = row.querySelector('.it-device-name').value || `设备${index + 1}`;
+                    const power = parseFloat(row.querySelector('.it-power-input').value) || 0;
+                    const count = parseFloat(row.querySelector('.it-count-input').value) || 0;
+                    const rowTotal = power * count;
+                    total += rowTotal;
+                    details.push({ name, power, count, total: rowTotal });
+                });
+
+                // 更新删除按钮显示
+                rows.forEach((row) => {
+                    const btn = row.querySelector('.btn-remove');
+                    if (rows.length > 1) {
+                        btn.classList.remove('hidden');
+                    } else {
+                        btn.classList.add('hidden');
+                    }
+                });
+            } else {
+                total = parseFloat(document.getElementById('it-power-simple').value) || 0;
+                details = [{ name: 'IT 设备总计', power: total, count: 1, total: total }];
+            }
+
+            document.getElementById('it-power-total').textContent = total.toFixed(1) + ' kW';
+            return { total, details };
+        }
+
+        function addItRow() {
+            const container = document.getElementById('it-power-rows');
+            const row = document.createElement('div');
+            row.className = 'multi-input-row';
+            row.innerHTML = `
+                <input type="text" placeholder="设备名称" class="it-device-name">
+                <input type="number" placeholder="单机功率 (kW)" class="it-power-input" value="0">
+                <input type="number" placeholder="数量" class="it-count-input" value="1">
+                <button class="btn-icon btn-remove" onclick="removeItRow(this)">−</button>
+            `;
+            container.appendChild(row);
+            row.querySelector('.it-device-name').focus();
+            updateItPowerTotal();
+        }
+
+        function removeItRow(btn) {
+            const rows = document.querySelectorAll('#it-power-rows .multi-input-row');
+            if (rows.length > 1) {
+                btn.closest('.multi-input-row').remove();
+                updateItPowerTotal();
+            }
+        }
+
+        // 效率模式切换
+        function switchEfficiencyMode(mode) {
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.mode-content').forEach(content => content.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById('efficiency-' + mode).classList.add('active');
+        }
+
+        // 电价标签页切换
+        function switchPriceTab(tab) {
+            currentPriceTab = tab;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById('price-' + tab).classList.add('active');
+            // 切换电价模式后重新计算
+            if (calculationResults.totalEnergy) {
+                calculate();
+            }
+        }
+
+        // 格式化数字
+        function formatNumber(num, decimals = 0) {
+            return num.toLocaleString('zh-CN', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        // 主计算函数
+        function calculate() {
+            // 获取 IT 总功率和设备明细
+            const itPowerData = updateItPowerTotal();
+            const itPowerTotal = itPowerData.total;
+            const itPowerDetails = itPowerData.details;
+
+            const loadRate = parseFloat(document.getElementById('load_rate').value) / 100;
+            const usageRate = parseFloat(document.getElementById('usage_rate').value) / 100;
+            const runHours = parseFloat(document.getElementById('run_hours').value);
+
+            // 判断效率模式
+            const isPueMode = document.getElementById('efficiency-pue').classList.contains('active');
+            let pue, totalEnergy, itEnergy, coolingEnergy, lossEnergy, auxEnergy;
+
+            if (isPueMode) {
+                // PUE 直接模式
+                pue = parseFloat(document.getElementById('target_pue').value);
+                auxRatio = parseFloat(document.getElementById('aux_ratio_pue').value) / 100;
+
+                itEnergy = itPowerTotal * loadRate * usageRate * runHours;
+                totalEnergy = itEnergy * pue;
+                coolingEnergy = totalEnergy - itEnergy - (itEnergy * auxRatio);
+                lossEnergy = 0;
+                auxEnergy = itEnergy * auxRatio;
+            } else {
+                // 详细参数模式
+                const coolingCop = parseFloat(document.getElementById('cooling_cop').value);
+                const upsEff = parseFloat(document.getElementById('ups_efficiency').value) / 100;
+                const powerEff = parseFloat(document.getElementById('power_efficiency').value) / 100;
+                const auxRatio = parseFloat(document.getElementById('aux_ratio').value) / 100;
+
+                // IT 实际功率和用电量
+                const itActualPower = itPowerTotal * loadRate * usageRate;
+                itEnergy = itActualPower * runHours;
+
+                // 制冷用电
+                const coolingLoad = itActualPower * 1.2;
+                const coolingPower = coolingLoad / coolingCop;
+                coolingEnergy = coolingPower * runHours;
+
+                // 配电损耗
+                const totalEff = upsEff * powerEff;
+                lossEnergy = (itActualPower / totalEff - itActualPower) * runHours;
+
+                // 辅助用电
+                auxEnergy = itEnergy * auxRatio;
+
+                // 总用电量
+                totalEnergy = itEnergy + coolingEnergy + lossEnergy + auxEnergy;
+
+                // PUE
+                pue = totalEnergy / itEnergy;
+            }
+
+            // 获取电价参数并计算电费
+            let totalCost = 0;
+            let costDetails = [];
+
+            if (currentPriceTab === 'flat') {
+                const priceFlat = parseFloat(document.getElementById('price_flat').value);
+                totalCost = totalEnergy * priceFlat;
+                costDetails = [
+                    { item: '电度电费', formula: `${formatNumber(totalEnergy)} kWh × ${priceFlat.toFixed(2)} 元/kWh`, amount: totalCost }
+                ];
+            } else if (currentPriceTab === 'tou') {
+                const pricePeak = parseFloat(document.getElementById('price_peak').value);
+                const priceValley = parseFloat(document.getElementById('price_valley').value);
+                const peakRatio = parseFloat(document.getElementById('peak_ratio').value) / 100;
+
+                const peakEnergy = totalEnergy * peakRatio;
+                const valleyEnergy = totalEnergy * (1 - peakRatio);
+                const peakCost = peakEnergy * pricePeak;
+                const valleyCost = valleyEnergy * priceValley;
+                totalCost = peakCost + valleyCost;
+                costDetails = [
+                    { item: '峰时电费', formula: `${formatNumber(peakEnergy)} kWh × ${pricePeak.toFixed(2)} 元/kWh`, amount: peakCost },
+                    { item: '谷时电费', formula: `${formatNumber(valleyEnergy)} kWh × ${priceValley.toFixed(2)} 元/kWh`, amount: valleyCost }
+                ];
+            } else if (currentPriceTab === 'capacity') {
+                const priceCapacity = parseFloat(document.getElementById('price_capacity').value);
+                const priceEnergy = parseFloat(document.getElementById('price_energy').value);
+                const contractCapacity = parseFloat(document.getElementById('contract_capacity').value);
+
+                const capacityCost = contractCapacity * priceCapacity * 12;
+                const energyCost = totalEnergy * priceEnergy;
+                totalCost = capacityCost + energyCost;
+                costDetails = [
+                    { item: '容量电费（固定）', formula: `${contractCapacity} kVA × ${priceCapacity} 元/kVA/月 × 12 月`, amount: capacityCost },
+                    { item: '电度电费', formula: `${formatNumber(totalEnergy)} kWh × ${priceEnergy.toFixed(2)} 元/kWh`, amount: energyCost }
+                ];
+            }
+
+            // 存储结果
+            calculationResults = {
+                itPowerTotal,
+                itPowerDetails,
+                loadRate,
+                usageRate,
+                runHours,
+                isPueMode,
+                pue,
+                itEnergy,
+                coolingEnergy,
+                lossEnergy,
+                auxEnergy,
+                totalEnergy,
+                totalCost,
+                costDetails,
+                currentPriceTab
+            };
+
+            // 显示结果区域
+            document.getElementById('result-section').classList.add('show');
+
+            // 更新用电结果
+            document.getElementById('total_power').textContent = formatNumber(totalEnergy);
+            document.getElementById('pue_value').textContent = pue.toFixed(2);
+            document.getElementById('monthly_power').textContent = formatNumber(totalEnergy / 12);
+            document.getElementById('daily_power').textContent = formatNumber(totalEnergy / 365);
+
+            // 更新电费结果
+            document.getElementById('total_cost').textContent = formatNumber(totalCost);
+            document.getElementById('monthly_cost').textContent = formatNumber(totalCost / 12);
+            document.getElementById('unit_cost').textContent = (totalCost / totalEnergy).toFixed(3);
+
+            // 更新计算过程
+            const processHtml = document.getElementById('calculation-process');
+            let processContent = '';
+
+            // IT 设备明细
+            itPowerDetails.forEach(item => {
+                if (item.power > 0) {
+                    processContent += `
+                        <div class="process-item">
+                            <span class="label">${item.name}</span>
+                            <span class="formula">-</span>
+                            <span class="result">${item.total.toFixed(1)} kW</span>
+                        </div>
+                    `;
+                }
+            });
+
+            processContent += `
+                <div class="process-item">
+                    <span class="label">IT 设备实际功率</span>
+                    <span class="formula">${itPowerTotal.toFixed(1)} × ${(loadRate*100).toFixed(0)}% × ${(usageRate*100).toFixed(0)}%</span>
+                    <span class="result">${formatNumber(itPowerTotal * loadRate * usageRate, 2)} kW</span>
+                </div>
+                <div class="process-item">
+                    <span class="label">IT 设备年用电量</span>
+                    <span class="formula">${formatNumber(itPowerTotal * loadRate * usageRate, 2)} × ${runHours}</span>
+                    <span class="result">${formatNumber(itEnergy)} kWh</span>
+                </div>
+            `;
+
+            if (isPueMode) {
+                processContent += `
+                    <div class="process-item">
+                        <span class="label">制冷 + 损耗用电量</span>
+                        <span class="formula">${formatNumber(itEnergy)} × (${pue.toFixed(2)} - 1)</span>
+                        <span class="result">${formatNumber(coolingEnergy + lossEnergy)} kWh</span>
+                    </div>
+                `;
+            } else {
+                processContent += `
+                    <div class="process-item">
+                        <span class="label">制冷系统用电量</span>
+                        <span class="formula">(${formatNumber(itPowerTotal * loadRate * usageRate, 2)} × 1.2) ÷ COP × ${runHours}</span>
+                        <span class="result">${formatNumber(coolingEnergy)} kWh</span>
+                    </div>
+                    <div class="process-item">
+                        <span class="label">配电损耗</span>
+                        <span class="formula">IT 功率 ÷ (UPS×配电) - IT 功率</span>
+                        <span class="result">${formatNumber(lossEnergy)} kWh</span>
+                    </div>
+                `;
+            }
+
+            processContent += `
+                <div class="process-item">
+                    <span class="label">辅助用电量</span>
+                    <span class="formula">${formatNumber(itEnergy)} × ${isPueMode ? (parseFloat(document.getElementById('aux_ratio_pue').value)) : (parseFloat(document.getElementById('aux_ratio').value))}%</span>
+                    <span class="result">${formatNumber(auxEnergy)} kWh</span>
+                </div>
+                <div class="process-item total">
+                    <span class="label">总用电量合计</span>
+                    <span class="result">${formatNumber(totalEnergy)} kWh</span>
+                </div>
+            `;
+
+            processHtml.innerHTML = processContent;
+
+            // 更新电费明细表
+            const tbody = document.getElementById('price-table-body');
+            tbody.innerHTML = '';
+            costDetails.forEach(detail => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${detail.item}</td>
+                    <td>${detail.formula}</td>
+                    <td>¥ ${formatNumber(detail.amount)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // 滚动到结果区域
+            document.getElementById('result-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // 导出 Excel
+        function exportExcel() {
+            const r = calculationResults;
+            if (!r.totalEnergy) {
+                alert('请先进行计算！');
+                return;
+            }
+
+            const isPueMode = r.isPueMode;
+            const priceTab = r.currentPriceTab;
+
+            // 获取电价信息用于显示
+            let priceInfo = '';
+            if (priceTab === 'flat') {
+                priceInfo = `单一电价：${document.getElementById('price_flat').value} 元/kWh`;
+            } else if (priceTab === 'tou') {
+                priceInfo = `峰谷电价：峰 ${document.getElementById('price_peak').value} 元/kWh / 谷 ${document.getElementById('price_valley').value} 元/kWh，峰时占比${document.getElementById('peak_ratio').value}%`;
+            } else {
+                priceInfo = `两部制：容量电价 ${document.getElementById('price_capacity').value} 元/kVA/月 + 电度电价 ${document.getElementById('price_energy').value} 元/kWh，合同容量 ${document.getElementById('contract_capacity').value} kVA`;
+            }
+
+            // 构建 Excel HTML
+            const excelHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #000; padding: 8px; text-align: left; }
+        th { background: #f0f0f0; font-weight: bold; }
+        .title { font-size: 18px; font-weight: bold; text-align: center; padding: 10px; }
+        .subtitle { font-size: 14px; font-weight: bold; background: #e0e0e0; }
+        .number { text-align: right; }
+        .highlight { background: #fff3cd; }
+    </style>
+</head>
+<body>
+    <div class="title">数据中心用电量及成本测算报告</div>
+    <div style="padding: 5px;">生成时间：${new Date().toLocaleString('zh-CN')}</div>
+
+    <h3>一、输入参数</h3>
+    <table>
+        <tr><th>参数名称</th><th>数值</th><th>单位</th></tr>
+        <tr><td>IT 设备总功率</td><td class="number">${r.itPowerTotal.toFixed(2)}</td><td>kW</td></tr>
+        <tr><td>负载率</td><td class="number">${(r.loadRate * 100).toFixed(0)}</td><td>%</td></tr>
+        <tr><td>上架率</td><td class="number">${(r.usageRate * 100).toFixed(0)}</td><td>%</td></tr>
+        <tr><td>年运行时间</td><td class="number">${r.runHours}</td><td>小时</td></tr>
+        <tr><td>计费模式</td><td colspan="2">${priceInfo}</td></tr>
+        ${isPueMode ? `<tr><td>目标 PUE</td><td class="number">${document.getElementById('target_pue').value}</td><td>-</td></tr>` : ''}
+    </table>
+
+    <h3>二、IT 设备功率明细</h3>
+    <table>
+        <tr><th>设备名称</th><th class="number">单机功率 (kW)</th><th class="number">数量</th><th class="number">小计 (kW)</th></tr>
+        ${r.itPowerDetails.map(d => `
+            <tr>
+                <td>${d.name}</td>
+                <td class="number">${d.power.toFixed(2)}</td>
+                <td class="number">${d.count}</td>
+                <td class="number">${d.total.toFixed(2)}</td>
+            </tr>
+        `).join('')}
+        <tr class="highlight"><td><strong>合计</strong></td><td class="number">-</td><td class="number">-</td><td class="number"><strong>${r.itPowerTotal.toFixed(2)}</strong></td></tr>
+    </table>
+
+    <h3>三、用电量计算结果</h3>
+    <table>
+        <tr><th>项目</th><th class="number">数值</th><th>单位</th></tr>
+        <tr><td>IT 设备年用电量</td><td class="number">${formatNumber(r.itEnergy, 0)}</td><td>kWh</td></tr>
+        <tr><td>制冷系统用电量</td><td class="number">${formatNumber(r.coolingEnergy, 0)}</td><td>kWh</td></tr>
+        <tr><td>配电损耗</td><td class="number">${formatNumber(r.lossEnergy, 0)}</td><td>kWh</td></tr>
+        <tr><td>辅助用电量</td><td class="number">${formatNumber(r.auxEnergy, 0)}</td><td>kWh</td></tr>
+        <tr class="highlight"><td><strong>总用电量</strong></td><td class="number"><strong>${formatNumber(r.totalEnergy, 0)}</strong></td><td><strong>kWh</strong></td></tr>
+        <tr class="highlight"><td><strong>PUE 值</strong></td><td class="number"><strong>${r.pue.toFixed(2)}</strong></td><td>-</td></tr>
+        <tr><td>月均用电量</td><td class="number">${formatNumber(r.totalEnergy / 12, 0)}</td><td>kWh</td></tr>
+        <tr><td>日均用电量</td><td class="number">${formatNumber(r.totalEnergy / 365, 0)}</td><td>kWh</td></tr>
+    </table>
+
+    <h3>四、电费成本计算</h3>
+    <table>
+        <tr><th>费用项目</th><th>计算方式</th><th class="number">金额 (元/年)</th></tr>
+        ${r.costDetails.map(d => `
+            <tr>
+                <td>${d.item}</td>
+                <td>${d.formula}</td>
+                <td class="number">${formatNumber(d.amount, 0)}</td>
+            </tr>
+        `).join('')}
+        <tr class="highlight"><td><strong>年电费总额</strong></td><td></td><td class="number"><strong>${formatNumber(r.totalCost, 0)}</strong></td></tr>
+        <tr><td>月均电费</td><td></td><td class="number">${formatNumber(r.totalCost / 12, 0)}</td></tr>
+        <tr><td>度电成本</td><td></td><td class="number">${(r.totalCost / r.totalEnergy).toFixed(3)}</td></tr>
+    </table>
+</body>
+</html>`;
+
+            // 创建下载
+            const blob = new Blob(['\ufeff', excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `数据中心用电测算报告_${new Date().toISOString().slice(0,10)}.xls`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // 初始化 - 页面加载时自动计算一次
+        window.addEventListener('DOMContentLoaded', function() {
+            // 添加事件监听，实现输入变化时自动更新总功率
+            document.querySelectorAll('.it-power-input, .it-count-input').forEach(input => {
+                input.addEventListener('input', updateItPowerTotal);
+            });
+            document.getElementById('it-power-simple')?.addEventListener('input', updateItPowerTotal);
+
+            // 初始计算总功率
+            updateItPowerTotal();
+
+            // 自动执行一次完整计算
+            calculate();
+        });
+    </script>
+</body>
+</html>
